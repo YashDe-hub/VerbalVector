@@ -51,3 +51,4 @@ notebooks/.ipynb_checkpoints/
 *.m4a
 *.flac
 .venv/
+frontend/audit-ci.generated.json
