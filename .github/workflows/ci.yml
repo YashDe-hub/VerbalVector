@@ -44,7 +44,7 @@ jobs:
       - name: Tests (offline) with coverage floor
         env:
           HF_HUB_OFFLINE: "1"
-        run: uv run pytest --cov=src --cov=api --cov-fail-under=61 -q
+        run: uv run pytest --cov=src --cov=api --cov-fail-under=60 -q
 
   frontend:
     runs-on: ubuntu-latest

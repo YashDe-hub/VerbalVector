@@ -52,3 +52,7 @@ notebooks/.ipynb_checkpoints/
 *.flac
 .venv/
 frontend/audit-ci.generated.json
+
+# ── Coverage artifacts ────────────────────────────────────────────────────────
+.coverage
+frontend/coverage/
