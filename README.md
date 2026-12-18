@@ -17,7 +17,7 @@ VerbalVector is a web application that provides comprehensive feedback on verbal
 
 ### Prerequisites
 
-- Python 3.9+
+- [uv](https://docs.astral.sh/uv/) (installs Python 3.13 from `.python-version`)
 - Node.js and npm (for frontend)
 - FFmpeg (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu)
 
