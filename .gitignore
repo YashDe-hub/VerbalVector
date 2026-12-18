@@ -50,3 +50,4 @@ notebooks/.ipynb_checkpoints/
 *.mp4
 *.m4a
 *.flac
+.venv/

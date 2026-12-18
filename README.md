@@ -28,12 +28,11 @@ VerbalVector is a web application that provides comprehensive feedback on verbal
 git clone https://github.com/YashDe-hub/VerbalVector.git
 cd VerbalVector
 
-# 2. Create and activate a virtual environment
-python3 -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
+# 2. Install Python dependencies (creates .venv from the committed uv.lock)
+uv sync
 
-# 3. Install Python dependencies
-pip install -r requirements.txt
+# 3. Download test prerequisites (embedding model + NLTK data) once
+uv run python scripts/prefetch_test_assets.py
 
 # 4. Set up environment variables
 cp .env.example .env  # then fill in your API keys
@@ -47,8 +46,11 @@ Required keys in `.env`:
 ### Running
 
 ```bash
+# Tests (offline once prefetched)
+HF_HUB_OFFLINE=1 uv run pytest
+
 # Backend (http://localhost:5002, API docs at /docs)
-python api.py
+uv run python api.py
 
 # Frontend (http://localhost:5173)
 cd frontend && npm install && npm run dev
