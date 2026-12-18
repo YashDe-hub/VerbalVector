@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# pipefail: a failing `uv export` must fail the pipeline, not feed pip-audit empty stdin.
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -83,7 +88,9 @@ jobs:
           # status is honoured, so an expired allowlist entry fails the job.
           PIP_IGNORES="$(uv run python scripts/check_allowlist.py --ecosystem pip)"
           # $PIP_IGNORES is intentionally unquoted so it splits into args.
-          uv export --frozen --no-hashes --no-emit-project | uv run pip-audit -r /dev/stdin --no-deps --disable-pip $PIP_IGNORES
+          # sed strips the "+cpu" local version label (PyPI/OSV cannot resolve it);
+          # --strict fails the job if any package still cannot be audited.
+          uv export --frozen --no-hashes --no-emit-project | sed -E 's/==([0-9][0-9.]*)\+cpu/==\1/' | uv run pip-audit -r /dev/stdin --no-deps --disable-pip --strict $PIP_IGNORES
       - run: npm ci
         working-directory: frontend
       - name: audit-ci against dated allowlist
