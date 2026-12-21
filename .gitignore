@@ -32,6 +32,9 @@ vector_db/
 
 # ── Data (audio files and processed outputs are regenerable) ──────────────────
 data/uploads/
+data/voice_profile/
+data/streams/
+data/speaker_model/
 data/raw/
 data/processed/
 data/*.jsonl
