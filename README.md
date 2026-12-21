@@ -17,8 +17,10 @@ VerbalVector is a web application that provides comprehensive feedback on verbal
 
 ### Prerequisites
 
-- [uv](https://docs.astral.sh/uv/) (installs Python 3.13 from `.python-version`)
-- Node.js and npm (for frontend)
+Supported platforms: macOS arm64 and Linux x86_64 (the only environments `uv.lock` resolves for).
+
+- [uv](https://docs.astral.sh/uv/) 0.11 or newer (installs Python 3.13 from `.python-version`)
+- Node.js 24 (pinned in `.nvmrc`; with nvm: `nvm install && nvm use`) and npm
 - FFmpeg (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu)
 
 ### Installation
@@ -32,10 +34,14 @@ cd VerbalVector
 #    --locked fails instead of re-locking if pyproject.toml has drifted)
 uv sync --locked
 
-# 3. Download test prerequisites (embedding model + NLTK data) once
+# 3. Install frontend dependencies from the committed package-lock.json (Node 24)
+nvm use
+(cd frontend && npm ci)
+
+# 4. Download test prerequisites (embedding model + NLTK data) once
 uv run python scripts/prefetch_test_assets.py
 
-# 4. Set up environment variables
+# 5. Set up environment variables
 cp .env.example .env  # then fill in your API keys
 ```
 
@@ -47,14 +53,15 @@ Required keys in `.env`:
 ### Running
 
 ```bash
-# Tests (offline once prefetched)
-HF_HUB_OFFLINE=1 uv run pytest
+# Tests (offline once prefetched; sockets are disabled, coverage floor from pyproject.toml)
+HF_HUB_OFFLINE=1 uv run pytest --cov
+(cd frontend && npx vitest run && npx tsc --noEmit -p tsconfig.app.json)
 
 # Backend (http://localhost:5002, API docs at /docs)
 uv run python api.py
 
 # Frontend (http://localhost:5173)
-cd frontend && npm install && npm run dev
+cd frontend && npm run dev
 ```
 
 ## Pipeline Architecture

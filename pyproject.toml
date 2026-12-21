@@ -22,6 +22,8 @@ dependencies = [
     "uvicorn[standard]==0.34.2",
     "python-multipart==0.0.31",
     "speechbrain==1.1.0",
+    # torch and torchaudio must move together: torchaudio is built against one torch ABI
+    # (a mismatched pair failed the smoke test; see commit 4fab8aa).
     "torch==2.6.0",
     "torchaudio==2.6.0",
     "soundfile==0.13.1",
@@ -45,6 +47,15 @@ testpaths = ["tests"]
 # Unit tests run with zero network: any TCP/UDP socket raises SocketBlockedError.
 # Unix sockets stay allowed (asyncio's event loop uses a socketpair on some platforms).
 addopts = "--disable-socket --allow-unix-socket"
+
+# One coverage floor for local runs and CI (`pytest --cov`). precision = 2 so 59.5% reports as
+# 59.50 and fails, instead of rounding up to 60.
+[tool.coverage.run]
+source = ["src", "api"]
+
+[tool.coverage.report]
+fail_under = 60
+precision = 2
 
 [tool.ruff]
 target-version = "py313"
@@ -74,6 +85,8 @@ module = [
 ignore_missing_imports = true
 
 [tool.uv]
+required-version = ">=0.11"
+# Supported platforms: macOS arm64 and Linux x86_64.
 environments = [
     "sys_platform == 'darwin' and platform_machine == 'arm64'",
     "sys_platform == 'linux' and platform_machine == 'x86_64'",

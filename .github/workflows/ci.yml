@@ -19,7 +19,8 @@ defaults:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; pushes to main and scheduled runs always finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   UV_VERSION: "0.11.7"
@@ -39,6 +40,8 @@ jobs:
       NLTK_DATA: ${{ github.workspace }}/.cache/nltk_data
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install system libraries
         run: sudo apt-get update && sudo apt-get install -y ffmpeg libsndfile1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -53,19 +56,24 @@ jobs:
             .cache/nltk_data
           key: test-assets-${{ runner.os }}-${{ hashFiles('uv.lock', 'scripts/prefetch_test_assets.py') }}
       - run: uv run python scripts/prefetch_test_assets.py
-      - name: Tests (offline) with coverage floor
+      - name: Tests (offline, sockets disabled) with coverage floor
         env:
           HF_HUB_OFFLINE: "1"
-        run: uv run pytest --cov=src --cov=api --cov-fail-under=60 -q
+        # Sources and the 60% floor come from [tool.coverage] in pyproject.toml.
+        run: uv run pytest --cov -q
 
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A job-level `defaults.run` replaces the workflow default, so restate bash (pipefail).
     defaults:
       run:
+        shell: bash
         working-directory: frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -80,6 +88,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
@@ -88,23 +98,24 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: uv sync --locked
+      # The audit needs only the dev tools (pip-audit, stdlib-only check_allowlist), not the app.
+      - run: uv sync --locked --only-group dev
       - name: pip-audit against dated allowlist
         run: |
           # Separate assignment (not inline $(...)): under bash -e its exit
           # status is honoured, so an expired allowlist entry fails the job.
-          PIP_IGNORES="$(uv run python scripts/check_allowlist.py --ecosystem pip)"
+          PIP_IGNORES="$(uv run --only-group dev python scripts/check_allowlist.py --ecosystem pip)"
           # $PIP_IGNORES is intentionally unquoted so it splits into args.
           # sed strips the "+cpu" local version label (PyPI/OSV cannot resolve it);
           # --strict fails the job if any package still cannot be audited.
-          uv export --locked --no-hashes --no-emit-project | sed -E 's/==([0-9][0-9.]*)\+cpu/==\1/' | uv run pip-audit -r /dev/stdin --no-deps --disable-pip --strict $PIP_IGNORES
+          uv export --locked --no-hashes --no-emit-project | sed -E 's/==([0-9][0-9.]*)\+cpu/==\1/' | uv run --only-group dev pip-audit -r /dev/stdin --no-deps --disable-pip --strict $PIP_IGNORES
       - run: npm ci
         working-directory: frontend
       - name: audit-ci against dated allowlist
         working-directory: frontend
         run: |
           # Separate assignment (not inline $(...)): see pip step above.
-          NPM_ARGS="$(uv run --project .. python ../scripts/check_allowlist.py --ecosystem npm)"
+          NPM_ARGS="$(uv run --project .. --only-group dev python ../scripts/check_allowlist.py --ecosystem npm)"
           # $NPM_ARGS is intentionally unquoted so it splits into args.
           npx audit-ci $NPM_ARGS
 
@@ -115,6 +126,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Install pinned gitleaks
         run: |
           curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
