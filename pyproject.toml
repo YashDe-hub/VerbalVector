@@ -20,7 +20,7 @@ dependencies = [
     "sentence-transformers==4.1.0",
     "fastapi==0.115.9",
     "uvicorn[standard]==0.34.2",
-    "python-multipart==0.0.26",
+    "python-multipart==0.0.31",
     "speechbrain==1.1.0",
     "torch==2.6.0",
     "torchaudio==2.6.0",
