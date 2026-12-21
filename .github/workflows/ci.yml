@@ -19,6 +19,9 @@ concurrency:
 
 env:
   UV_VERSION: "0.11.7"
+  # Every uv command (sync, run, export) must match uv.lock exactly: fail if
+  # pyproject.toml has drifted from the lock instead of silently re-locking.
+  UV_LOCKED: "1"
   GITLEAKS_VERSION: "8.30.1"
   # sha256 of gitleaks_8.30.1_linux_x64.tar.gz, from the release's checksums file
   GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
@@ -37,7 +40,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
-      - run: uv sync --frozen
+      - run: uv sync --locked
       - name: Cache test assets (embedding model, NLTK data)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -81,7 +84,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: uv sync --frozen
+      - run: uv sync --locked
       - name: pip-audit against dated allowlist
         run: |
           # Separate assignment (not inline $(...)): under bash -e its exit
@@ -90,7 +93,7 @@ jobs:
           # $PIP_IGNORES is intentionally unquoted so it splits into args.
           # sed strips the "+cpu" local version label (PyPI/OSV cannot resolve it);
           # --strict fails the job if any package still cannot be audited.
-          uv export --frozen --no-hashes --no-emit-project | sed -E 's/==([0-9][0-9.]*)\+cpu/==\1/' | uv run pip-audit -r /dev/stdin --no-deps --disable-pip --strict $PIP_IGNORES
+          uv export --locked --no-hashes --no-emit-project | sed -E 's/==([0-9][0-9.]*)\+cpu/==\1/' | uv run pip-audit -r /dev/stdin --no-deps --disable-pip --strict $PIP_IGNORES
       - run: npm ci
         working-directory: frontend
       - name: audit-ci against dated allowlist

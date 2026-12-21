@@ -28,8 +28,9 @@ VerbalVector is a web application that provides comprehensive feedback on verbal
 git clone https://github.com/YashDe-hub/VerbalVector.git
 cd VerbalVector
 
-# 2. Install Python dependencies (creates .venv from the committed uv.lock)
-uv sync
+# 2. Install Python dependencies (creates .venv from the committed uv.lock;
+#    --locked fails instead of re-locking if pyproject.toml has drifted)
+uv sync --locked
 
 # 3. Download test prerequisites (embedding model + NLTK data) once
 uv run python scripts/prefetch_test_assets.py
