@@ -14,7 +14,7 @@ from sentence_transformers import SentenceTransformer
 # Scripts run with scripts/ on sys.path; config.py lives at the repo root.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import config  # noqa: E402
+import config
 
 NLTK_PACKAGES = ("punkt", "punkt_tab", "stopwords")
 
