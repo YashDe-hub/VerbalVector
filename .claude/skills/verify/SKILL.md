@@ -76,7 +76,6 @@ Pick the rows your change touches; run the main upload path every time.
 | History / vector store | `curl -s localhost:5002/api/sessions` | one entry per upload, `chunk_count` > 0 |
 | Ask (RAG) | `curl -s -X POST localhost:5002/api/query -H 'content-type: application/json' -d '{"query":"revenue"}'` | `answer` starts `[VERIFY STUB]`, `sources` are real transcript chunks |
 | Live streaming (error path only) | the snippet below | prints `session_started`, then a fatal `error` frame containing `needs a real Deepgram key`, then the socket closes; no Deepgram connection is opened |
-asyncio.run(m())'` | an `error` message containing `needs a real Deepgram key`; no outbound connection |
 | Speaker ID / wearer focus | `curl -s -F file=@"$V/me.wav" localhost:5002/api/enroll`, then upload `talk.wav` | `transcript.speaker_attribution.user_speaker == 0` (confidence ≈ 0.97), feedback says "Coached speaker: Speaker 0"; `DELETE /api/enroll` → 204 |
 
 ```bash
