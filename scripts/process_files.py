@@ -1,11 +1,10 @@
-import os
-from pathlib import Path
+import argparse
 import logging
 import sys
-import argparse
+from pathlib import Path
 
 # Configure logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 # Ensure the src directory is in the Python path
@@ -16,7 +15,10 @@ sys.path.insert(0, str(project_root))
 try:
     from src.pipelines.analysis_pipeline import run_analysis_pipeline
 except ImportError as e:
-    logger.error(f"Failed to import analysis pipeline: {e}. Make sure the script is run from the project root and the src directory exists.")
+    logger.error(
+        f"Failed to import analysis pipeline: {e}. "
+        "Make sure the script is run from the project root and the src directory exists."
+    )
     sys.exit(1)
 
 # --- Configuration ---
@@ -28,9 +30,10 @@ OUTPUT_DIR = project_root / "analysis_output"
 
 # --- End Configuration ---
 
+
 def main(filename: str):
     logger.info(f"--- Starting processing for file: {filename} ---")
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True) # Ensure output directory exists
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)  # Ensure output directory exists
 
     audio_path = RAW_DATA_DIR / filename
 
@@ -40,10 +43,7 @@ def main(filename: str):
 
     try:
         # Run the full pipeline for the current audio file
-        result_paths = run_analysis_pipeline(
-            audio_path=str(audio_path),
-            output_dir=str(OUTPUT_DIR)
-        )
+        result_paths = run_analysis_pipeline(audio_path=str(audio_path), output_dir=str(OUTPUT_DIR))
 
         if result_paths:
             logger.info(f"Successfully processed {filename}.")
@@ -58,13 +58,16 @@ def main(filename: str):
 
     logger.info(f"--- Finished processing file: {filename} ---")
 
+
 if __name__ == "__main__":
     # Set up argument parser
     parser = argparse.ArgumentParser(description="Process a single audio file through the analysis pipeline.")
-    parser.add_argument("-f", "--file", required=True, help="Filename of the audio file in the data/raw directory to process.")
-    
+    parser.add_argument(
+        "-f", "--file", required=True, help="Filename of the audio file in the data/raw directory to process."
+    )
+
     # Parse arguments
     args = parser.parse_args()
-    
+
     # Call main function with the provided filename
-    main(filename=args.file) 
+    main(filename=args.file)

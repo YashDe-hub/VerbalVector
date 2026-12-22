@@ -1,0 +1,8 @@
+# Keeps the SHA-pinned GitHub Actions current. Python and npm dependencies are upgraded by
+# hand per the audit allowlist policy (security/README.md), so only this ecosystem is enabled.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
