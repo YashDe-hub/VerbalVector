@@ -8,7 +8,7 @@
 # expiry raise a CI warning.
 # [[pip]] ids go to pip-audit --ignore-vuln; [[npm]] ids go to audit-ci "allowlist".
 
-# --- pip: chore/backend-deps (288 ids) ---
+# --- pip: chore/backend-deps (290 ids) ---
 
 [[pip]]
 id = "CVE-2025-66034"
@@ -368,6 +368,13 @@ owner_branch = "chore/backend-deps"
 reason = "metric-affecting; bump in M3 with metric-parity check; fixed in 3.10.4. Affects nltk 3.9.1."
 
 [[pip]]
+id = "CVE-2026-137940"
+added = 2026-12-22
+expires = 2027-02-20
+owner_branch = "chore/backend-deps"
+reason = "no patch-level fix; resolved by the chore/backend-deps upgrade. Affects pillow 11.1.0."
+
+[[pip]]
 id = "CVE-2026-144333"
 added = 2026-12-18
 expires = 2027-02-16
@@ -555,6 +562,13 @@ added = 2026-12-18
 expires = 2027-02-16
 owner_branch = "chore/backend-deps"
 reason = "no patch-level fix; resolved by the chore/backend-deps upgrade; fixed in 4.2.12. Affects filelock 3.18.0."
+
+[[pip]]
+id = "CVE-2026-145808"
+added = 2026-12-22
+expires = 2027-02-20
+owner_branch = "chore/backend-deps"
+reason = "no patch-level fix; resolved by the chore/backend-deps upgrade; fixed in 5.25.0. Affects transformers 4.50.3."
 
 [[pip]]
 id = "CVE-2026-96638"
@@ -2416,13 +2430,6 @@ owner_branch = "chore/frontend-majors"
 reason = "resolved by the chore/frontend-majors upgrade. Affects axios 1.9.0."
 
 [[npm]]
-id = "GHSA-c6wh-w8c3-cv3g"
-added = 2026-12-18
-expires = 2027-02-16
-owner_branch = "chore/frontend-majors"
-reason = "resolved by the chore/frontend-majors upgrade. Affects glob 10.5.0."
-
-[[npm]]
 id = "GHSA-c859-jr93-m5j4"
 added = 2026-12-18
 expires = 2027-02-16
@@ -2666,6 +2673,13 @@ added = 2026-12-18
 expires = 2027-02-16
 owner_branch = "chore/frontend-majors"
 reason = "resolved by the chore/frontend-majors upgrade. Affects axios 1.9.0."
+
+[[npm]]
+id = "GHSA-wp8c-jm64-5g84"
+added = 2026-12-22
+expires = 2027-02-20
+owner_branch = "chore/frontend-majors"
+reason = "resolved by the chore/frontend-majors upgrade. Affects parse5 8.0.1."
 
 [[npm]]
 id = "GHSA-xx6v-rp6x-q39c"
