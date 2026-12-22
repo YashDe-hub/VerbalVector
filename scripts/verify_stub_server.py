@@ -12,10 +12,13 @@ librosa/NLTK feature extraction, result files, ChromaDB storage and search, spea
 enrollment (downloads the free SpeechBrain model on first use).
 What is canned: Deepgram STT (a fixed transcript spread over the audio's duration), Gemini
 feedback and RAG answers (text marked [VERIFY STUB]), Hume emotion (returns None, the
-service's own "no scores" path). Live streaming (/api/stream) still needs a Deepgram key.
+service's own "no scores" path). Live streaming (/api/stream) is refused with the app's own
+STT-start error, without opening a connection; it needs a real Deepgram key.
 
-Keys are forced to placeholders before config loads, so values in .env are never read and
-no paid API can be called. All data paths are redirected into --data-dir.
+.env is never loaded (load_dotenv is disabled before config imports) and keys are forced to
+placeholders, so no real key is read and no paid API can be called. All data paths are
+redirected into --data-dir, which must be outside the repository. Importing config still
+creates its (git-ignored, empty if new) runtime directories in the repo.
 """
 
 from __future__ import annotations
@@ -28,7 +31,8 @@ from pathlib import Path
 from typing import Any
 
 # Scripts run with scripts/ on sys.path; the app lives at the repo root.
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
 
 STUB_MARK = "[VERIFY STUB]"
 PLACEHOLDER_KEY = "verify-stub-not-a-key"
@@ -46,10 +50,22 @@ STUB_SENTENCES = (
 SetAttr = Callable[[object, str, Any], None]
 
 
-def force_placeholder_keys() -> None:
-    """Set every API key to a placeholder before config imports (load_dotenv never overrides)."""
+def isolate_from_env() -> None:
+    """Before config is imported: disable .env loading and set every API key to a placeholder."""
+    if "config" in sys.modules:
+        raise RuntimeError("isolate_from_env() must run before config is imported")
+    import dotenv
+
+    dotenv.load_dotenv = lambda *_args, **_kwargs: False  # config does `from dotenv import load_dotenv`
     for var in KEY_VARS:
         os.environ[var] = PLACEHOLDER_KEY
+
+
+def check_data_dir(data_dir: Path) -> None:
+    """Refuse a --data-dir inside the repository, where the real data and voiceprint live."""
+    resolved = data_dir.resolve()
+    if resolved == REPO_ROOT or REPO_ROOT in resolved.parents:
+        raise SystemExit(f"--data-dir must be outside the repository ({REPO_ROOT}); got {resolved}")
 
 
 def canned_transcript(audio_path: str) -> dict[str, Any]:
@@ -138,11 +154,18 @@ def install_stubs(data_dir: Path, fail_stage: str | None = None, set_attr: SetAt
     set_attr(emotion, "analyze", lambda _path: None)
 
     import api  # raises in config.validate() unless keys are set (main() forces placeholders)
+    from src.services.streaming_stt import StreamingSttError, StreamingTranscriber
+
+    class OfflineStreamingTranscriber(StreamingTranscriber):
+        async def start(self) -> None:
+            raise StreamingSttError(f"{STUB_MARK} live streaming needs a real Deepgram key")
 
     set_attr(api, "UPLOAD_FOLDER", str(paths["UPLOAD_DIR"]))
     set_attr(api, "ANALYSIS_OUTPUT_FOLDER", str(paths["OUTPUT_DIR"]))
     set_attr(api, "STREAM_AUDIO_FOLDER", str(paths["STREAM_AUDIO_DIR"]))
-    set_attr(api, "generate_rag_answer", canned_rag_answer)  # api imported the name directly
+    # api imported these names directly, so patch them on api itself.
+    set_attr(api, "generate_rag_answer", canned_rag_answer)
+    set_attr(api, "StreamingTranscriber", OfflineStreamingTranscriber)
 
 
 VOICE_F0_HZ = (130.0, 210.0)  # speaker 0 low, speaker 1 high; turns alternate like canned_transcript
@@ -182,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     audio.add_argument("--only-speaker", type=int, choices=(0, 1), help="one voice only (for /api/enroll)")
     serve = sub.add_parser("serve", help="run the API with stubbed paid services")
     serve.add_argument("--data-dir", type=Path, required=True, help="where uploads/results/vector DB go")
-    serve.add_argument("--port", type=int, default=5002)
+    serve.add_argument("--port", type=int, help="default: config.API_PORT (5002 unless API_PORT is set)")
     serve.add_argument("--fail-stage", choices=FAIL_STAGES, help="make this stage return None")
     args = parser.parse_args(argv)
 
@@ -190,14 +213,17 @@ def main(argv: list[str] | None = None) -> int:
         print(make_audio(args.out, args.seconds, only_speaker=args.only_speaker))
         return 0
 
-    force_placeholder_keys()
+    check_data_dir(args.data_dir)
+    isolate_from_env()
     install_stubs(args.data_dir.resolve(), args.fail_stage)
     import uvicorn
 
     import api
+    import config
 
-    print(f"{STUB_MARK} serving on http://127.0.0.1:{args.port}, data in {args.data_dir.resolve()}", flush=True)
-    uvicorn.run(api.app, host="127.0.0.1", port=args.port)
+    port = args.port or config.API_PORT
+    print(f"{STUB_MARK} serving on http://127.0.0.1:{port}, data in {args.data_dir.resolve()}", flush=True)
+    uvicorn.run(api.app, host="127.0.0.1", port=port)
     return 0
 
 

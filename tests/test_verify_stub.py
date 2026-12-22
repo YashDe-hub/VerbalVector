@@ -24,8 +24,11 @@ async def make_client(tmp_path, monkeypatch):
 
     async def _make(fail_stage=None):
         with patch("config.validate"):
-            stub.install_stubs(tmp_path / "data", fail_stage, set_attr=monkeypatch.setattr)
+            # Import api BEFORE patching config, so monkeypatch restores api's real folder
+            # constants rather than ones captured from the already-redirected config.
             import api
+
+            stub.install_stubs(tmp_path / "data", fail_stage, set_attr=monkeypatch.setattr)
         from httpx import ASGITransport, AsyncClient
 
         client = AsyncClient(transport=ASGITransport(app=api.app), base_url="http://test")
@@ -78,3 +81,30 @@ async def test_fail_stage_stt_surfaces_pipeline_failure(audio, make_client):
         resp = await client.post("/api/upload", files={"file": ("talk.wav", f, "audio/wav")})
     assert resp.status_code == 500
     assert resp.json()["detail"] == "Analysis failed. Check backend logs."
+
+
+@pytest.mark.asyncio
+async def test_live_streaming_is_refused_without_opening_a_connection(make_client):
+    await make_client()
+    import api
+
+    transcriber = api.StreamingTranscriber(on_transcript=lambda *_: None)
+    with pytest.raises(api.StreamingSttError, match="needs a real Deepgram key"):
+        await transcriber.start()
+
+
+@pytest.mark.parametrize("inside", [".", "data", "analysis_output/x"])
+def test_data_dir_inside_repo_is_refused(inside):
+    with pytest.raises(SystemExit, match="outside the repository"):
+        stub.check_data_dir(stub.REPO_ROOT / inside)
+
+
+def test_data_dir_outside_repo_is_accepted(tmp_path):
+    stub.check_data_dir(tmp_path / "data")
+
+
+def test_isolate_from_env_refuses_once_config_is_loaded():
+    import config  # noqa: F401  (loaded, as in any process that already imported the app)
+
+    with pytest.raises(RuntimeError, match="before config is imported"):
+        stub.isolate_from_env()
