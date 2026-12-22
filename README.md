@@ -53,9 +53,10 @@ Required keys in `.env`:
 ### Running
 
 ```bash
-# Tests (offline once prefetched; sockets are disabled, coverage floor from pyproject.toml)
-HF_HUB_OFFLINE=1 uv run pytest --cov
-(cd frontend && npx vitest run && npx tsc --noEmit -p tsconfig.app.json)
+# All pre-PR checks, the same ones CI runs (installs dependencies only when needed):
+# backend tests + coverage floor, frontend typecheck + tests + coverage floor,
+# dependency audits, and a gitleaks secret scan (skipped locally if gitleaks is absent).
+scripts/check.sh                 # or one group: scripts/check.sh backend|frontend|audit|secrets
 
 # Backend (http://localhost:5002, API docs at /docs)
 uv run python api.py
@@ -63,6 +64,11 @@ uv run python api.py
 # Frontend (http://localhost:5173)
 cd frontend && npm run dev
 ```
+
+To try a change end to end without API keys or your real data, run the API with the paid
+services stubbed: `uv run python scripts/verify_stub_server.py serve --data-dir <scratch dir>`.
+`.claude/skills/verify/SKILL.md` has the full headless walkthrough (test audio, a scripted
+browser upload with a screenshot, failure cases, and what still needs a real-key smoke test).
 
 ## Pipeline Architecture
 
