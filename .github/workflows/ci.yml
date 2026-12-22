@@ -12,7 +12,8 @@ on:
 permissions:
   contents: read
 
-# pipefail: a failing `uv export` must fail the pipeline, not feed pip-audit empty stdin.
+# Checks live in scripts/check.sh (one group per job) so local runs and CI cannot drift;
+# jobs here only provision tools. bash gives pipefail to the remaining inline steps.
 defaults:
   run:
     shell: bash
@@ -47,7 +48,6 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
-      - run: uv sync --locked
       - name: Cache test assets (embedding model, NLTK data)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -55,21 +55,13 @@ jobs:
             .cache/huggingface
             .cache/nltk_data
           key: test-assets-${{ runner.os }}-${{ hashFiles('uv.lock', 'scripts/prefetch_test_assets.py') }}
-      - run: uv run python scripts/prefetch_test_assets.py
-      - name: Tests (offline, sockets disabled) with coverage floor
-        env:
-          HF_HUB_OFFLINE: "1"
-        # Sources and the 60% floor come from [tool.coverage] in pyproject.toml.
-        run: uv run pytest --cov -q
+      # Same script as local runs: uv sync, test assets, ruff (scripts/), offline pytest with
+      # the 60% coverage floor from [tool.coverage] in pyproject.toml.
+      - run: scripts/check.sh backend
 
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # A job-level `defaults.run` replaces the workflow default, so restate bash (pipefail).
-    defaults:
-      run:
-        shell: bash
-        working-directory: frontend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,9 +71,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npx tsc --noEmit -p tsconfig.app.json
-      - run: npx vitest run --coverage
+      # npm ci, tsc, vitest with the 67% line floor from frontend/vitest.config.ts.
+      - run: scripts/check.sh frontend
 
   audit:
     runs-on: ubuntu-latest
@@ -98,26 +89,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      # The audit needs only the dev tools (pip-audit, stdlib-only check_allowlist), not the app.
-      - run: uv sync --locked --only-group dev
-      - name: pip-audit against dated allowlist
-        run: |
-          # Separate assignment (not inline $(...)): under bash -e its exit
-          # status is honoured, so an expired allowlist entry fails the job.
-          PIP_IGNORES="$(uv run --only-group dev python scripts/check_allowlist.py --ecosystem pip)"
-          # $PIP_IGNORES is intentionally unquoted so it splits into args.
-          # sed strips the "+cpu" local version label (PyPI/OSV cannot resolve it);
-          # --strict fails the job if any package still cannot be audited.
-          uv export --locked --no-hashes --no-emit-project | sed -E 's/==([0-9][0-9.]*)\+cpu/==\1/' | uv run --only-group dev pip-audit -r /dev/stdin --no-deps --disable-pip --strict $PIP_IGNORES
-      - run: npm ci
-        working-directory: frontend
-      - name: audit-ci against dated allowlist
-        working-directory: frontend
-        run: |
-          # Separate assignment (not inline $(...)): see pip step above.
-          NPM_ARGS="$(uv run --project .. --only-group dev python ../scripts/check_allowlist.py --ecosystem npm)"
-          # $NPM_ARGS is intentionally unquoted so it splits into args.
-          npx audit-ci $NPM_ARGS
+      # pip-audit and audit-ci against security/allowlist.toml; an expired entry fails.
+      - run: scripts/check.sh audit
 
   secrets:
     runs-on: ubuntu-latest
@@ -133,5 +106,5 @@ jobs:
           echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks
           sudo install gitleaks /usr/local/bin/gitleaks
-      - name: Scan full history
-        run: gitleaks git --redact --exit-code 1 .
+      # Full-history gitleaks scan (fails here, unlike locally, if gitleaks is missing).
+      - run: scripts/check.sh secrets
